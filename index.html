@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LVGaN Weekly Supply Dashboard — 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #1c2330;
+    --border: #30363d;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --accent3: #a8ff78;
+    --warn: #ffd700;
+    --text: #e6edf3;
+    --muted: #7d8590;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo-area {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .logo-eyebrow {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  h1 {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+
+  .header-meta {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .yield-badge {
+    background: rgba(0,229,255,0.1);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 2px;
+    letter-spacing: 1px;
+  }
+
+  main { padding: 24px 32px; max-width: 1400px; margin: 0 auto; }
+
+  /* Week selector */
+  .week-nav {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .week-nav label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .week-scroll {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    flex: 1;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .week-btn {
+    flex-shrink: 0;
+    padding: 5px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .week-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .week-btn.active {
+    background: rgba(0,229,255,0.12);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .week-btn.past { opacity: 0.5; }
+  .week-btn.has-demand { border-color: var(--accent2); }
+
+  /* KPI row */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .kpi-card.dev::before { background: var(--accent); }
+  .kpi-card.sub-rcvd::before { background: var(--accent3); }
+  .kpi-card.sub-inv::before { background: var(--warn); }
+  .kpi-card.avail::before { background: #7c3aed; }
+  .kpi-card.demand::before { background: var(--accent2); }
+
+  .kpi-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .kpi-value {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .kpi-card.dev .kpi-value { color: var(--accent); }
+  .kpi-card.sub-rcvd .kpi-value { color: var(--accent3); }
+  .kpi-card.sub-inv .kpi-value { color: var(--warn); }
+  .kpi-card.avail .kpi-value { color: #a78bfa; }
+  .kpi-card.demand .kpi-value { color: var(--accent2); }
+
+  .kpi-unit {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .kpi-delta {
+    font-family: var(--mono);
+    font-size: 10px;
+    margin-top: 6px;
+  }
+  .kpi-delta.up { color: var(--accent3); }
+  .kpi-delta.dn { color: var(--accent2); }
+  .kpi-delta.flat { color: var(--muted); }
+
+  /* Surplus/deficit indicator */
+  .supply-status {
+    margin-bottom: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .status-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  .status-bar-wrap {
+    flex: 1;
+    background: var(--surface2);
+    border-radius: 2px;
+    height: 8px;
+    overflow: hidden;
+  }
+
+  .status-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.4s ease, background 0.3s;
+  }
+
+  .status-value {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    flex-shrink: 0;
+    min-width: 80px;
+    text-align: right;
+  }
+
+  /* Chart grid */
+  .chart-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 20px;
+  }
+
+  .chart-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .chart-title span {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  canvas { display: block; }
+
+  /* Weekly table */
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+
+  .table-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .table-wrap { overflow-x: auto; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  thead th {
+    padding: 8px 12px;
+    text-align: right;
+    color: var(--muted);
+    font-weight: 400;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  thead th:first-child { text-align: left; }
+
+  tbody tr {
+    border-bottom: 1px solid rgba(48,54,61,0.5);
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+
+  tbody tr:hover { background: var(--surface2); }
+  tbody tr.selected { background: rgba(0,229,255,0.06); }
+  tbody tr.current-week { border-left: 2px solid var(--accent); }
+
+  td {
+    padding: 7px 12px;
+    text-align: right;
+    color: var(--text);
+  }
+
+  td:first-child { text-align: left; color: var(--muted); font-size: 10px; }
+
+  td.dev-cell { color: var(--accent); }
+  td.sub-rcvd-cell { color: var(--accent3); font-weight: 600; }
+  td.sub-inv-cell { color: var(--warn); }
+  td.avail-cell { color: #a78bfa; }
+  td.demand-cell { color: var(--accent2); font-weight: 600; }
+  td.surplus { color: var(--accent3); }
+  td.deficit { color: var(--accent2); }
+  td.em { color: var(--muted); }
+
+  .dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 16px 32px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-area">
+    <div>
+      <div class="logo-eyebrow">EPI Supply Tracking</div>
+      <h1>LVGaN Weekly Dashboard — 2026</h1>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:16px;">
+    <div class="yield-badge">YIELD 0.90</div>
+    <div class="header-meta" id="header-date"></div>
+  </div>
+</header>
+
+<main>
+
+  <!-- Week selector -->
+  <div class="week-nav">
+    <label>Week of</label>
+    <div class="week-scroll" id="week-scroll"></div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="kpi-row">
+    <div class="kpi-card dev">
+      <div class="kpi-label">LVGaN Dev</div>
+      <div class="kpi-value" id="kpi-dev">—</div>
+      <div class="kpi-unit">runs / week</div>
+      <div class="kpi-delta" id="kpi-dev-delta"></div>
+    </div>
+    <div class="kpi-card sub-rcvd">
+      <div class="kpi-label">LVGaN Sub RCVD</div>
+      <div class="kpi-value" id="kpi-sub-rcvd">—</div>
+      <div class="kpi-unit">substrates received</div>
+      <div class="kpi-delta" id="kpi-sub-delta"></div>
+    </div>
+    <div class="kpi-card sub-inv">
+      <div class="kpi-label">LVGaN Sub Inv</div>
+      <div class="kpi-value" id="kpi-sub-inv">—</div>
+      <div class="kpi-unit">substrate inventory</div>
+      <div class="kpi-delta" id="kpi-inv-delta"></div>
+    </div>
+    <div class="kpi-card avail">
+      <div class="kpi-label">Available LVGaN</div>
+      <div class="kpi-value" id="kpi-avail">—</div>
+      <div class="kpi-unit">wafers available</div>
+      <div class="kpi-delta" id="kpi-avail-delta"></div>
+    </div>
+    <div class="kpi-card demand">
+      <div class="kpi-label">LVGaN Demand</div>
+      <div class="kpi-value" id="kpi-demand">—</div>
+      <div class="kpi-unit">wafers demanded</div>
+      <div class="kpi-delta" id="kpi-demand-note"></div>
+    </div>
+  </div>
+
+  <!-- Supply vs Demand Status Bar -->
+  <div class="supply-status">
+    <div class="status-label">Supply vs Demand</div>
+    <div class="status-bar-wrap">
+      <div class="status-bar-fill" id="status-bar"></div>
+    </div>
+    <div class="status-value" id="status-value"></div>
+  </div>
+
+  <!-- Charts -->
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">
+        <span style="background:var(--accent)"></span>
+        Available LVGaN &amp; Demand — Full Year
+      </div>
+      <canvas id="mainChart" style="display:block;width:100%;height:220px;"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">
+        <span style="background:var(--warn)"></span>
+        Substrate Inventory Trend
+      </div>
+      <canvas id="invChart" style="display:block;width:100%;height:220px;"></canvas>
+    </div>
+  </div>
+
+  <!-- Data Table -->
+  <div class="table-card">
+    <div class="table-header">Weekly Detail — All Periods</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Week Of</th>
+            <th>Dev <span style="color:var(--accent)">(runs)</span></th>
+            <th>Sub RCVD</th>
+            <th>Sub Inv</th>
+            <th>Avail LVGaN</th>
+            <th>Demand</th>
+            <th>Surplus / Deficit</th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <span>Source: 2026_LV_Epi_delivery_schedule_062226.xlsx · Sheet2</span>
+  <span>Yield assumption: 0.90 · LVGaN Sub RCVD = new substrate receipts per week</span>
+</footer>
+
+<script>
+const RAW = [
+  { date: '03/30/2026', dev: null, subRcvd: null, subInv: null, avail: null, demand: null },
+  { date: '04/06/2026', dev: null, subRcvd: null, subInv: null, avail: null, demand: null },
+  { date: '04/13/2026', dev: null, subRcvd: null, subInv: null, avail: null, demand: null },
+  { date: '04/20/2026', dev: null, subRcvd: null, subInv: null, avail: null, demand: null },
+  { date: '04/27/2026', dev: null, subRcvd: null, subInv: null, avail: null, demand: null },
+  { date: '05/04/2026', dev: null, subRcvd: null, subInv: null, avail: null, demand: null },
+  { date: '05/11/2026', dev: null, subRcvd: null, subInv: 0, avail: 0, demand: null },
+  { date: '05/18/2026', dev: 0, subRcvd: null, subInv: 0, avail: 0, demand: null },
+  { date: '05/25/2026', dev: 0, subRcvd: null, subInv: 0, avail: 0, demand: null },
+  { date: '06/01/2026', dev: 0, subRcvd: null, subInv: 0, avail: 0, demand: null },
+  { date: '06/08/2026', dev: 0, subRcvd: null, subInv: 0, avail: 0, demand: null },
+  { date: '06/15/2026', dev: 0, subRcvd: 250, subInv: 250, avail: 0, demand: null },
+  { date: '06/22/2026', dev: 3, subRcvd: null, subInv: 235, avail: 13.5, demand: null },
+  { date: '06/29/2026', dev: 3, subRcvd: null, subInv: 220, avail: 4, demand: null },
+  { date: '07/06/2026', dev: 4, subRcvd: null, subInv: 200, avail: 22, demand: 23 },
+  { date: '07/13/2026', dev: 4, subRcvd: null, subInv: 180, avail: 40, demand: null },
+  { date: '07/20/2026', dev: 4, subRcvd: null, subInv: 160, avail: 58, demand: null },
+  { date: '07/27/2026', dev: 4, subRcvd: null, subInv: 140, avail: 51, demand: null },
+  { date: '08/03/2026', dev: 5, subRcvd: 450, subInv: 565, avail: 73.5, demand: 25 },
+  { date: '08/10/2026', dev: 10, subRcvd: 200, subInv: 715, avail: 118.5, demand: null },
+  { date: '08/17/2026', dev: 20, subRcvd: null, subInv: 615, avail: 208.5, demand: null },
+  { date: '08/24/2026', dev: 20, subRcvd: null, subInv: 515, avail: 298.5, demand: null },
+  { date: '08/31/2026', dev: 20, subRcvd: null, subInv: 415, avail: 168.5, demand: null },
+  { date: '09/07/2026', dev: 20, subRcvd: null, subInv: 315, avail: 258.5, demand: 220 },
+  { date: '09/14/2026', dev: 20, subRcvd: 500, subInv: 715, avail: 348.5, demand: null },
+  { date: '09/21/2026', dev: 20, subRcvd: null, subInv: 615, avail: 438.5, demand: null },
+  { date: '09/28/2026', dev: 20, subRcvd: null, subInv: 515, avail: 378.5, demand: null },
+  { date: '10/05/2026', dev: 20, subRcvd: null, subInv: 415, avail: 468.5, demand: 150 },
+  { date: '10/12/2026', dev: 20, subRcvd: null, subInv: 315, avail: 558.5, demand: null },
+  { date: '10/19/2026', dev: 20, subRcvd: 500, subInv: 715, avail: 648.5, demand: null },
+  { date: '10/26/2026', dev: 20, subRcvd: null, subInv: 615, avail: 588.5, demand: null },
+  { date: '11/02/2026', dev: 20, subRcvd: null, subInv: 515, avail: 678.5, demand: 150 },
+  { date: '11/09/2026', dev: 20, subRcvd: null, subInv: 415, avail: 768.5, demand: null },
+  { date: '11/16/2026', dev: 20, subRcvd: 500, subInv: 815, avail: 858.5, demand: null },
+  { date: '11/23/2026', dev: 10, subRcvd: null, subInv: 765, avail: 903.5, demand: null },
+  { date: '11/30/2026', dev: 20, subRcvd: null, subInv: 665, avail: 843.5, demand: null },
+  { date: '12/07/2026', dev: 20, subRcvd: null, subInv: 565, avail: 933.5, demand: null },
+  { date: '12/14/2026', dev: 20, subRcvd: null, subInv: 465, avail: 1023.5, demand: 150 },
+];
+
+// Find the "current" week — closest week on or before today
+const TODAY = new Date('2026-06-24');
+function parseDate(s) {
+  const [m,d,y] = s.split('/');
+  return new Date(`${y}-${m}-${d}`);
+}
+let selectedIdx = 0;
+for (let i = 0; i < RAW.length; i++) {
+  if (parseDate(RAW[i].date) <= TODAY) selectedIdx = i;
+  else break;
+}
+
+// Build week buttons
+const scroll = document.getElementById('week-scroll');
+RAW.forEach((row, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'week-btn' + (parseDate(row.date) < TODAY ? ' past' : '') + (row.demand ? ' has-demand' : '');
+  const d = parseDate(row.date);
+  btn.textContent = d.toLocaleDateString('en-US', {month:'short', day:'numeric'});
+  if (i === selectedIdx) btn.classList.add('active');
+  btn.addEventListener('click', () => selectWeek(i));
+  scroll.appendChild(btn);
+});
+
+// Build charts
+const labels = RAW.map(r => {
+  const d = parseDate(r.date);
+  return d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+});
+
+const CHART_DEFAULTS = {
+  responsive: false,
+  maintainAspectRatio: false,
+  animation: false,
+  plugins: { legend: { display: false }, tooltip: {
+    backgroundColor: '#161b22',
+    borderColor: '#30363d',
+    borderWidth: 1,
+    titleColor: '#7d8590',
+    bodyColor: '#e6edf3',
+    titleFont: { family: 'IBM Plex Mono', size: 10 },
+    bodyFont: { family: 'IBM Plex Mono', size: 11 },
+    padding: 10,
+  }},
+  scales: {
+    x: {
+      grid: { color: 'rgba(48,54,61,0.5)' },
+      ticks: { color: '#7d8590', font: { family: 'IBM Plex Mono', size: 9 }, maxRotation: 45 }
+    },
+    y: {
+      grid: { color: 'rgba(48,54,61,0.5)' },
+      ticks: { color: '#7d8590', font: { family: 'IBM Plex Mono', size: 9 } }
+    }
+  }
+};
+
+// Fix canvas pixel dimensions before Chart.js init to prevent resize loop
+(function() {
+  ['mainChart','invChart'].forEach(id => {
+    const el = document.getElementById(id);
+    el.width = el.parentElement.clientWidth || 600;
+    el.height = 220;
+  });
+})();
+
+// Main chart: Available LVGaN + Demand
+const mainCtx = document.getElementById('mainChart').getContext('2d');
+const mainChart = new Chart(mainCtx, {
+  type: 'line',
+  data: {
+    labels,
+    datasets: [
+      {
+        label: 'Available LVGaN',
+        data: RAW.map(r => r.avail),
+        borderColor: '#a78bfa',
+        backgroundColor: 'rgba(167,139,250,0.08)',
+        borderWidth: 2,
+        fill: true,
+        tension: 0.3,
+        pointRadius: 3,
+        pointBackgroundColor: '#a78bfa',
+        spanGaps: true,
+      },
+      {
+        label: 'Demand',
+        data: RAW.map(r => r.demand),
+        borderColor: '#ff6b35',
+        backgroundColor: 'rgba(255,107,53,0.15)',
+        borderWidth: 0,
+        pointStyle: 'triangle',
+        pointRadius: 8,
+        pointBackgroundColor: '#ff6b35',
+        spanGaps: false,
+        showLine: false,
+      }
+    ]
+  },
+  options: {
+    ...CHART_DEFAULTS,
+    plugins: {
+      ...CHART_DEFAULTS.plugins,
+      legend: {
+        display: true,
+        labels: { color: '#7d8590', font: { family: 'IBM Plex Mono', size: 9 }, boxWidth: 10 }
+      }
+    }
+  }
+});
+
+// Inventory chart
+const invCtx = document.getElementById('invChart').getContext('2d');
+const invChart = new Chart(invCtx, {
+  type: 'bar',
+  data: {
+    labels,
+    datasets: [
+      {
+        label: 'Sub Inv',
+        data: RAW.map(r => r.subInv),
+        backgroundColor: RAW.map(r => r.subInv !== null ? 'rgba(255,215,0,0.6)' : 'transparent'),
+        borderColor: '#ffd700',
+        borderWidth: 1,
+      },
+      {
+        label: 'Sub RCVD',
+        data: RAW.map(r => r.subRcvd),
+        backgroundColor: 'rgba(168,255,120,0.7)',
+        borderColor: '#a8ff78',
+        borderWidth: 1,
+        type: 'bar',
+      }
+    ]
+  },
+  options: {
+    ...CHART_DEFAULTS,
+    plugins: {
+      ...CHART_DEFAULTS.plugins,
+      legend: {
+        display: true,
+        labels: { color: '#7d8590', font: { family: 'IBM Plex Mono', size: 9 }, boxWidth: 10 }
+      }
+    },
+    scales: {
+      ...CHART_DEFAULTS.scales,
+      x: { ...CHART_DEFAULTS.scales.x, stacked: false }
+    }
+  }
+});
+
+// Build table
+const tbody = document.getElementById('table-body');
+RAW.forEach((row, i) => {
+  const tr = document.createElement('tr');
+  if (i === selectedIdx) tr.classList.add('current-week', 'selected');
+
+  const surplus = (row.avail !== null && row.demand !== null) ? (row.avail - row.demand) : null;
+  const surplusStr = surplus !== null
+    ? `<span class="${surplus >= 0 ? 'surplus' : 'deficit'}">${surplus >= 0 ? '+' : ''}${surplus.toFixed(1)}</span>`
+    : '<span class="em">—</span>';
+
+  tr.innerHTML = `
+    <td>${row.date}</td>
+    <td class="dev-cell">${row.dev !== null ? row.dev : '<span class="em">—</span>'}</td>
+    <td class="sub-rcvd-cell">${row.subRcvd !== null ? row.subRcvd : '<span class="em">—</span>'}</td>
+    <td class="sub-inv-cell">${row.subInv !== null ? row.subInv : '<span class="em">—</span>'}</td>
+    <td class="avail-cell">${row.avail !== null ? row.avail.toFixed(1) : '<span class="em">—</span>'}</td>
+    <td class="demand-cell">${row.demand !== null ? row.demand : '<span class="em">—</span>'}</td>
+    <td>${surplusStr}</td>
+  `;
+  tr.addEventListener('click', () => selectWeek(i));
+  tbody.appendChild(tr);
+});
+
+function fmt(v, fallback='—') {
+  if (v === null || v === undefined) return fallback;
+  return v % 1 === 0 ? v.toString() : v.toFixed(1);
+}
+
+function selectWeek(idx) {
+  selectedIdx = idx;
+  const row = RAW[idx];
+  const prev = idx > 0 ? RAW[idx-1] : null;
+
+  // Update buttons
+  document.querySelectorAll('.week-btn').forEach((b,i) => b.classList.toggle('active', i === idx));
+
+  // Update KPIs
+  document.getElementById('kpi-dev').textContent = fmt(row.dev);
+  document.getElementById('kpi-sub-rcvd').textContent = fmt(row.subRcvd);
+  document.getElementById('kpi-sub-inv').textContent = fmt(row.subInv);
+  document.getElementById('kpi-avail').textContent = fmt(row.avail);
+  document.getElementById('kpi-demand').textContent = fmt(row.demand);
+
+  function delta(cur, prv, id, units='') {
+    if (cur === null || prv === null) { document.getElementById(id).textContent = ''; return; }
+    const d = cur - prv;
+    const el = document.getElementById(id);
+    if (d > 0) { el.textContent = `▲ +${fmt(d)}${units} vs prev`; el.className = 'kpi-delta up'; }
+    else if (d < 0) { el.textContent = `▼ ${fmt(d)}${units} vs prev`; el.className = 'kpi-delta dn'; }
+    else { el.textContent = `→ unchanged`; el.className = 'kpi-delta flat'; }
+  }
+
+  delta(row.dev, prev?.dev, 'kpi-dev-delta', ' runs');
+  delta(row.subRcvd, prev?.subRcvd, 'kpi-sub-delta');
+  delta(row.subInv, prev?.subInv, 'kpi-inv-delta');
+  delta(row.avail, prev?.avail, 'kpi-avail-delta');
+
+  // Demand note
+  const demandNote = document.getElementById('kpi-demand-note');
+  if (row.demand !== null) {
+    demandNote.textContent = '● demand event this week';
+    demandNote.className = 'kpi-delta dn';
+  } else {
+    demandNote.textContent = '· no demand event';
+    demandNote.className = 'kpi-delta flat';
+  }
+
+  // Supply bar
+  const bar = document.getElementById('status-bar');
+  const sv = document.getElementById('status-value');
+  if (row.avail !== null && row.demand !== null) {
+    const ratio = Math.min(row.avail / row.demand, 2);
+    const pct = Math.min(ratio * 50, 100);
+    bar.style.width = pct + '%';
+    const surplus = row.avail - row.demand;
+    if (surplus >= 0) {
+      bar.style.background = 'linear-gradient(90deg, #a78bfa, #00e5ff)';
+      sv.style.color = '#a8ff78';
+      sv.textContent = `SURPLUS +${fmt(surplus)}`;
+    } else {
+      bar.style.background = 'linear-gradient(90deg, #ff6b35, #ffd700)';
+      sv.style.color = '#ff6b35';
+      sv.textContent = `DEFICIT ${fmt(surplus)}`;
+    }
+  } else {
+    bar.style.width = '0%';
+    sv.style.color = '#7d8590';
+    sv.textContent = 'no demand event';
+  }
+
+  // Highlight table row
+  document.querySelectorAll('tbody tr').forEach((tr, i) => {
+    tr.classList.toggle('selected', i === idx);
+    tr.classList.toggle('current-week', i === idx);
+  });
+
+  // Scroll table row into view
+  const rows = document.querySelectorAll('tbody tr');
+  if (rows[idx]) rows[idx].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+// Header date
+document.getElementById('header-date').textContent =
+  'Updated ' + TODAY.toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'});
+
+// Initial selection
+selectWeek(selectedIdx);
+
+// Scroll week bar to current week
+const btns = document.querySelectorAll('.week-btn');
+if (btns[selectedIdx]) btns[selectedIdx].scrollIntoView({ inline: 'center', behavior: 'smooth' });
+</script>
+</body>
+</html>
